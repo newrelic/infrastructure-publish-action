@@ -52,6 +52,9 @@ type Config struct {
 	UseDefLockRetries bool
 	LocalPackagesPath string
 	AptSkipMirror     bool
+	// RequireExistingRepo makes a batch fail, instead of starting an empty repository, when the apt or yum/zypp
+	// repository it has to update is not in the bucket yet.
+	RequireExistingRepo bool
 }
 
 func (c *Config) LockOwner() string {
@@ -102,6 +105,7 @@ func LoadConfig() (Config, error) {
 	viper.BindEnv("lock_group")
 	viper.BindEnv("local_packages_path")
 	viper.BindEnv("apt_skip_mirror")
+	viper.BindEnv("require_existing_repo")
 
 	if viper.GetString("app_name") == "" {
 		return Config{}, fmt.Errorf("%w: app_name", ErrMissingConfig)
@@ -152,5 +156,6 @@ func LoadConfig() (Config, error) {
 		LocalPackagesPath:    viper.GetString("local_packages_path"),
 		UseDefLockRetries:    !viper.IsSet("lock_retries"),     // when non set: use default value
 		AptSkipMirror:        viper.GetBool("apt_skip_mirror"), // when non set: use default value
+		RequireExistingRepo:  viper.GetBool("require_existing_repo"),
 	}, nil
 }

@@ -63,6 +63,7 @@ docker run --platform linux/amd64 --rm \
         -e DEST_PREFIX \
         -e LOCAL_PACKAGES_PATH \
         -e APT_SKIP_MIRROR \
+        -e REQUIRE_EXISTING_REPO \
         -e APPS_MANIFEST_PATH \
         -e SCHEMAS_FOLDER \
         -e BATCH_RESULT_PATH \

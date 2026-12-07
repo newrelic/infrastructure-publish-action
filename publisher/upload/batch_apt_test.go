@@ -83,3 +83,36 @@ func Test_aptDistExists_networkErrorIsAnError(t *testing.T) {
 	assert.Error(t, err)
 	assert.False(t, exists)
 }
+
+func Test_aptRepoToMirror(t *testing.T) {
+	tests := map[string]struct {
+		status      int
+		require     bool
+		wantExists  bool
+		wantErr     bool
+		errContains string
+	}{
+		"existing repo":                       {http.StatusOK, false, true, false, ""},
+		"existing repo, required":             {http.StatusOK, true, true, false, ""},
+		"missing repo starts an empty one":    {http.StatusNotFound, false, false, false, ""},
+		"missing repo, required, is an error": {http.StatusNotFound, true, false, true, "require_existing_repo"},
+		"unreadable repo is an error":         {http.StatusForbidden, false, false, true, "cannot check the apt repo"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+			}))
+			defer server.Close()
+
+			exists, err := aptRepoToMirror(config.Config{RequireExistingRepo: tc.require}, server.URL+"/prefix/linux/apt", "noble")
+			if tc.wantErr {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tc.errContains)
+			} else {
+				require.NoError(t, err)
+			}
+			assert.Equal(t, tc.wantExists, exists)
+		})
+	}
+}
