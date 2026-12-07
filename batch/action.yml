@@ -52,6 +52,9 @@ inputs:
   apt_skip_mirror:
     description: skip mirroring apt repo
     required: false
+  require_existing_repo:
+    description: Fail when an apt or yum/zypp repository to update is not in the bucket yet, instead of starting an empty one. Set it for a bucket path that is already populated (production), so a missing or not yet synced path is not published as a repository with only this batch's packages. Leave it unset to publish a new distribution or OS version for the first time.
+    required: false
   apps_manifest_path:
     description: Path to a JSON array of apps to publish in one run, each with app_name, repo_name, tag, schema (and optionally app_version, schema_url, schema_path). The result of the run is written next to it as batch-result.json, unless batch_result_path is set.
     required: true
@@ -79,5 +82,6 @@ runs:
         LOCAL_PACKAGES_PATH: ${{ inputs.local_packages_path }}
         DEST_PREFIX: ${{ inputs.dest_prefix }}
         APT_SKIP_MIRROR: ${{ inputs.apt_skip_mirror }}
+        REQUIRE_EXISTING_REPO: ${{ inputs.require_existing_repo }}
         APPS_MANIFEST_PATH: ${{ inputs.apps_manifest_path }}
         BATCH_RESULT_PATH: ${{ inputs.batch_result_path }}

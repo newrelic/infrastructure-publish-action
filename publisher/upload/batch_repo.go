@@ -94,6 +94,9 @@ func updateRpmRepoOnce(conf config.Config, s3RepoPath, destPath, source string, 
 
 	// check for repo and create if missing
 	if _, err = os.Stat(s3RepomdFilepath); os.IsNotExist(err) {
+		if conf.RequireExistingRepo {
+			return fmt.Errorf("there is no repository at %s and require_existing_repo is set: not creating an empty one (is the path synced?)", s3RepoPath)
+		}
 
 		utils.Logger.Printf("[ ] Didn't find repo for %s, run repo init command", s3RepoPath)
 
@@ -179,9 +182,9 @@ func createAptRepo(conf config.Config, upload config.Upload, osVersion string) (
 	if !conf.AptSkipMirror {
 		// Mirror repo start
 		srcRepo := batchAptSrcRepo(conf, upload, osVersion)
-		exists, existsErr := aptDistExists(srcRepo, osVersion)
+		exists, existsErr := aptRepoToMirror(conf, srcRepo, osVersion)
 		if existsErr != nil {
-			return fmt.Errorf("cannot check the apt repo to mirror %s: %w (set apt_skip_mirror to start an empty repo)", srcRepo, existsErr)
+			return existsErr
 		}
 		if !exists {
 			// first publish under this prefix: nothing to mirror, the batch's packages are the whole repo
@@ -202,6 +205,19 @@ func createAptRepo(conf config.Config, upload config.Upload, osVersion string) (
 func batchAptSrcRepo(conf config.Config, upload config.Upload, osVersion string) string {
 	dest := utils.ReplacePlaceholders(upload.Dest, "", "", "", "", "", conf.DestPrefix, osVersion)
 	return strings.TrimSuffix(conf.MirrorHost, "/") + "/" + strings.Trim(dest, "/")
+}
+
+// aptRepoToMirror tells whether srcRepo has the distribution to mirror. A missing distribution is not an error
+// unless require_existing_repo is set: then the batch stops instead of publishing an empty repo with its own packages.
+func aptRepoToMirror(conf config.Config, srcRepo, osVersion string) (bool, error) {
+	exists, err := aptDistExists(srcRepo, osVersion)
+	if err != nil {
+		return false, fmt.Errorf("cannot check the apt repo to mirror %s: %w (set apt_skip_mirror to start an empty repo)", srcRepo, err)
+	}
+	if !exists && conf.RequireExistingRepo {
+		return false, fmt.Errorf("there is no apt repo for %s at %s and require_existing_repo is set: not starting an empty one (is the path synced?)", osVersion, srcRepo)
+	}
+	return exists, nil
 }
 
 // aptDistExists tells whether srcRepo already has the distribution. Only a 404 means "not there yet";

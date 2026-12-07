@@ -12,6 +12,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/newrelic/infrastructure-publish-action/publisher/config"
 )
 
 func writeRpms(t *testing.T, dir string, count int) {
@@ -350,4 +352,16 @@ func Test_checkRpmIndex_isNotFooledByStaleMetadataFiles(t *testing.T) {
 	writeStalePrimary(t, repodata, "05467ab-primary.xml.gz", 3)
 
 	assert.NoError(t, checkRpmIndex(repo, repodata, 0, ""))
+}
+
+func Test_updateRpmRepoOnce_requireExistingRepo(t *testing.T) {
+	repoDir := t.TempDir() // no repodata/repomd.xml in it: the repository does not exist yet
+
+	err := updateRpmRepoOnce(config.Config{RequireExistingRepo: true}, repoDir, "linux/yum/el/9/x86_64/", "src", 1)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "require_existing_repo")
+	assert.False(t, errors.Is(err, errBadIndex), "must not be retried")
+	_, statErr := os.Stat(filepath.Join(repoDir, "newrelic-infra.repo"))
+	assert.True(t, os.IsNotExist(statErr), "nothing is written to a repository that does not exist")
 }
